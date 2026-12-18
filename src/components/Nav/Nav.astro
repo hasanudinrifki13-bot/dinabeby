@@ -1,0 +1,52 @@
+'use client';
+import { useState } from 'react';
+import { Button } from '../ui';
+import { useAppMeta } from '../Layout';
+
+export function Nav({ activeTab, onTabChange, userName, onSaveMeta, year, month, onPeriodChange }) {
+  const [tabs, setTabs] = useState(['performa', 'cair', 'kel', 'diagram', 'kas', 'order']);
+  const [active, setActive] = useState(activeTab);
+  const handleTab = (tab) => {
+    setActive(tab);
+    onTabChange(tab);
+    onSaveMeta({ activeTab: tab });
+  };
+  const handlePeriod = (y, m) => onPeriodChange(y, m);
+  return (
+    <nav className="flex items-center justify-between py-4 px-6 bg-white border-b border-slate-200 rounded-t-lg shadow-sm">
+      <div className="flex items-center space-x-2">
+        <span className="text-sm font-medium text-slate-600">{userName}</span>
+        <div className="flex items-center space-x-2">
+          <Button variant="sky" onClick={() => onPeriodChange(year, month)} className="flex items-center gap-1">
+            <span>{year}</span>
+            <span>{month}</span>
+          </Button>
+          <Button variant="sky" onClick={() => onPeriodChange(year, month === 1 ? 12 : month - 1)} className="flex items-center gap-1">
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 12h-6M5 12h6M5 18h6M19 18h6" /></svg>
+            <span>Prev</span>
+          </Button>
+          <Button variant="sky" onClick={() => onPeriodChange(year, month === 12 ? 1 : month + 1)} className="flex items-center gap-1">
+            <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 12h14" /></svg>
+            <span>Next</span>
+          </Button>
+        </div>
+      </div>
+      <div className="flex items-center space-x-2">
+        {tabs.map((tab, i) => (
+          <button
+            key={tab}
+            className={`px-3 py-1 rounded-md text-sm font-medium transition-colors ${
+              active === tab
+                ? 'bg-slate-900 text-white shadow-md'
+                : 'bg-transparent text-slate-600 border border-slate-200 hover:bg-slate-50'
+            }`}
+            onClick={() => handleTab(tab)}
+            className="text-xs"
+          >
+            {tab.charAt(0).toUpperCase() + tab.slice(1)}
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+}
