@@ -12,6 +12,8 @@
     "astro": "astro"
   },
   "dependencies": {
+    "@astrojs/cloudflare": "^15.0.0",
+    "@libsql/client": "^0.18.0",
     "astro": "^7.5.2"
   },
   "devDependencies": {
