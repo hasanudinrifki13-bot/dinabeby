@@ -1,23 +1,20 @@
-import type { APIRoute } from 'astro';
 import { createClient } from '@libsql/client/web';
 
-export const prerender = false;
+interface Env {
+  PUBLIC_TURSO_URL?: string;
+  TURSO_AUTH_TOKEN?: string;
+}
 
-function getTursoClient(locals: App.Locals) {
-  const runtimeEnv = (locals as { runtime?: { env?: Record<string, string | undefined> } })?.runtime?.env;
-  const url =
-    runtimeEnv?.PUBLIC_TURSO_URL ||
-    import.meta.env.PUBLIC_TURSO_URL ||
-    process.env.PUBLIC_TURSO_URL ||
-    '';
-  const authToken =
-    runtimeEnv?.TURSO_AUTH_TOKEN ||
-    import.meta.env.TURSO_AUTH_TOKEN ||
-    process.env.TURSO_AUTH_TOKEN ||
-    undefined;
+interface PagesContext {
+  request: Request;
+  env: Env;
+}
 
+function getTursoClient(env: Env) {
+  const url = env.PUBLIC_TURSO_URL || '';
+  const authToken = env.TURSO_AUTH_TOKEN || undefined;
   if (!url) {
-    throw new Error('PUBLIC_TURSO_URL belum dikonfigurasi.');
+    throw new Error('PUBLIC_TURSO_URL belum dikonfigurasi di Environment Variables Cloudflare Pages.');
   }
   return createClient({ url, authToken });
 }
@@ -32,9 +29,9 @@ async function ensureTable(client: ReturnType<typeof createClient>) {
   `);
 }
 
-export const GET: APIRoute = async ({ locals }) => {
+export async function onRequestGet(context: PagesContext): Promise<Response> {
   try {
-    const client = getTursoClient(locals);
+    const client = getTursoClient(context.env);
     await ensureTable(client);
     const res = await client.execute('SELECT key, value, updated_at FROM dinarbaby_kv');
     const data: Record<string, string> = {};
@@ -57,16 +54,16 @@ export const GET: APIRoute = async ({ locals }) => {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-};
+}
 
-export const POST: APIRoute = async ({ request, locals }) => {
+export async function onRequestPost(context: PagesContext): Promise<Response> {
   try {
-    const body = (await request.json()) as {
+    const body = (await context.request.json()) as {
       key?: string;
       value?: string;
       batch?: Record<string, string>;
     };
-    const client = getTursoClient(locals);
+    const client = getTursoClient(context.env);
     await ensureTable(client);
     const nowIso = new Date().toISOString();
 
@@ -110,4 +107,4 @@ export const POST: APIRoute = async ({ request, locals }) => {
       headers: { 'Content-Type': 'application/json' },
     });
   }
-};
+}
