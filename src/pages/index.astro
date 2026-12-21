@@ -2562,7 +2562,9 @@
 
       let tursoPendingBatch = {};
       let tursoSyncTimer = null;
-      let tursoHydrating = false;
+      // Tahan sinkronisasi keluar sampai GET awal selesai, agar data lokal lama
+      // di perangkat ini tidak menimpa data Turso yang lebih baru.
+      let tursoHydrating = true;
 
       function flushTursoSync() {
         const keys = Object.keys(tursoPendingBatch);
@@ -5909,55 +5911,14 @@
       window.addEventListener('resize', hideDescPopover);
 
       /* =====================================================================
-         20. INIT, TURSO SYNC & SEED DATA ASLI (DIPERTAHANKAN 100% UTUH)
+         20. INIT & TURSO SYNC
          ===================================================================== */
-      function applySeedIfEmpty() {
-        const SEED_NOV_2026 = [
-          { date: '2026-11-19', klik: 2900, pesanan: 418, komisi: 4084600 },
-          { date: '2026-11-20', klik: 2500, pesanan: 24,  komisi: 236200 },
-          { date: '2026-11-21', klik: 2700, pesanan: 33,  komisi: 284300 },
-          { date: '2026-11-22', klik: 2900, pesanan: 33,  komisi: 338500 },
-          { date: '2026-11-23', klik: 2700, pesanan: 28,  komisi: 260200 },
-          { date: '2026-11-24', klik: 3000, pesanan: 31,  komisi: 271000 },
-          { date: '2026-11-25', klik: 2900, pesanan: 43,  komisi: 493700 },
-          { date: '2026-11-26', klik: 2900, pesanan: 30,  komisi: 332900 },
-          { date: '2026-11-27', klik: 2700, pesanan: 29,  komisi: 272100 },
-          { date: '2026-11-28', klik: 2900, pesanan: 27,  komisi: 275200 },
-          { date: '2026-11-29', klik: 3000, pesanan: 21,  komisi: 267800 },
-          { date: '2026-11-30', klik: 2800, pesanan: 28,  komisi: 283500 }
-        ];
-        let seededAny = false;
-        const existingDates = new Set(perfState.records.filter(function (r) { return Boolean(r.date); }).map(function (r) { return r.date; }));
-        const seedBaseTime = Date.now();
-        SEED_NOV_2026.forEach(function (item, idx) {
-          if (!existingDates.has(item.date)) {
-            perfState.records.push({
-              id: 'seed_nov26_' + (idx + 1), monthKey: '2026-11', date: item.date,
-              klik: item.klik, pesanan: item.pesanan, komisi: item.komisi, createdAt: seedBaseTime + idx
-            });
-            seededAny = true;
-          }
-        });
-        if (seededAny) savePerforma(false);
-
-        const novCair = cairGetPeriodByKey(2026, 11);
-        if (novCair.transactions.length === 0) {
-          novCair.saldoAwalDate = '2026-11-01';
-          novCair.pendapatanDate = '2026-11-13';
-          novCair.pendapatanDesc = 'Pencarian';
-          novCair.pendapatanAmount = 0;
-          novCair.transactions = [
-            { id: 'seed_cair_nov26_1', date: '2026-11-13', desc: 'Pencairan dipotong komisi Oktober 4957', debit: 0, kredit: 341266 },
-            { id: 'seed_cair_nov26_2', date: '2026-11-15', desc: 'PENCAIRAN', debit: 0, kredit: 358279 },
-            { id: 'seed_cair_nov26_3', date: '2026-11-18', desc: 'Pencarian', debit: 0, kredit: 488351 },
-            { id: 'seed_cair_nov26_4', date: '2026-11-20', desc: 'Pencarian', debit: 0, kredit: 465934 },
-            { id: 'seed_cair_nov26_5', date: '2026-11-25', desc: 'Pencarian', debit: 0, kredit: 949000 }
-          ];
-        }
-        syncPencairanToPengeluaran(2026, 11, false);
-        savePencairan(false);
+      function ensureLocalPeriods() {
+        // Jangan menanam data contoh/seed saat halaman dibuka. Data yang sudah
+        // dihapus pengguna harus tetap terhapus setelah refresh dan di
+        // perangkat lain; sumber data bersama adalah Turso.
+        syncPencairanToPengeluaran(appState.year, appState.month, false);
         kelGetPeriod();
-        savePengeluaran(false);
         kasGetPeriod();
         refreshDescDatalists();
       }
@@ -5988,7 +5949,7 @@
 
       loadAllStorageWithMigration();
       initGlobalSelectors();
-      applySeedIfEmpty();
+      ensureLocalPeriods();
       setActiveTab(appState.activeTab);
 
       // Sinkronisasi awal dari Turso (real-time lintas perangkat)
@@ -6016,14 +5977,17 @@
             saveStatusDot.classList.remove('warn');
             saveStatusText.textContent = 'Terhubung Turso ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes());
           } else if (res && res.ok) {
-            // Turso masih kosong: unggah data lokal/seed pertama kali ke Turso
+            // Turso masih kosong: unggah data lokal pertama kali ke Turso
+            tursoHydrating = false;
             pushAllLocalToTurso();
           } else {
+            tursoHydrating = false;
             saveStatusDot.classList.add('warn');
             saveStatusText.textContent = 'Mode Lokal';
           }
         })
         .catch(function () {
+          tursoHydrating = false;
           saveStatusDot.classList.add('warn');
           saveStatusText.textContent = 'Mode Lokal (Offline)';
         });
